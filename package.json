@@ -20,7 +20,8 @@
   "dependencies": {
     "@effect/platform-bun": "4.2.2",
     "@effect/sql-sqlite-bun": "4.2.2",
-    "effect": "4.2.2"
+    "effect": "4.2.2",
+    "effect-lib": "github:laroccacharly/effect-lib#v0.61.1"
   },
   "devDependencies": {
     "@types/bun": "^1.5.0",

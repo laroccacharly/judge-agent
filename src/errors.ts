@@ -121,12 +121,4 @@ export class ReviewNotFoundError extends Schema.TaggedError<ReviewNotFoundError,
   }
 }
 
-export class QueryError extends Schema.TaggedError<QueryError, { readonly brand: unique symbol }>()("QueryError", {
-  reason: Schema.String,
-}) {
-  override get [CliError.userMessage]() {
-    return `The query failed: ${this.reason}`
-  }
-}
-
 export type CommandError = CommandNotStartedError | CommandTimeoutError

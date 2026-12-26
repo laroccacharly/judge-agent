@@ -1,19 +1,17 @@
-import { Console, Effect, Option, Schema, String } from "effect"
-import { Argument, CliError, Command, Flag } from "effect/cli"
+import { Console, Effect, Option, Schema } from "effect"
+import { Argument, Command, Flag } from "effect/cli"
 import type { ChildProcessSpawner } from "effect/process"
 import { DEFAULT_LIMIT } from "./constants.ts"
 import { type CommandError, type NotARepositoryError, ReviewNotFoundError } from "./errors.ts"
 import { repositoryRoot } from "./git.ts"
 import { Paths } from "./paths.ts"
-import { renderAverages, renderIssues, renderReview, renderReviews, renderRows } from "./render.ts"
+import { renderAverages, renderIssues, renderReview, renderReviews } from "./render.ts"
 import {
   averageRatings,
   findReview,
   IssueRow,
   listIssues,
   listReviews,
-  queryReviews,
-  QueryRows,
   RatingAverage,
   ReviewSummary,
   SavedReview,
@@ -116,24 +114,3 @@ export const ratingsCommand = Command.make(
     yield* print(Schema.Array(RatingAverage), input.json, renderAverages)(averages)
   }),
 ).pipe(Command.withDescription("Average each rating over the saved reviews."))
-
-// A read-only connection still lets VACUUM INTO write a new file, so only queries get through.
-const isQuery = (query: string) => /^\s*(select|with)\b/i.test(query)
-
-export const sqlCommand = Command.make(
-  "sql",
-  { query: Argument.String("query").pipe(Argument.withDescription("One SELECT statement")), json },
-  Effect.fn("queries.sql")(function* (input) {
-    const rows = yield* queryReviews(input.query)
-    yield* print(QueryRows, input.json, renderRows)(rows)
-  }),
-).pipe(
-  Command.validate(({ query }) => {
-    if (isQuery(query)) return Effect.void
-    return Effect.fail(new CliError.ValidationError({ message: "The query must start with SELECT or WITH." }))
-  }),
-  Command.withDescription(
-    String.stripMargin(`Run a read-only SQL query on the tables reviews, ratings and issues.
-      |See their columns with: judge-agent sql "SELECT sql FROM sqlite_schema" --json`),
-  ),
-)

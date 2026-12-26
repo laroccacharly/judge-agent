@@ -1,6 +1,5 @@
 import { Array, DateTime, Effect, Option, Record, Schema } from "effect"
 import { SqlClient, type SqlError, type Statement } from "effect/sql"
-import { QueryError } from "./errors.ts"
 import type { RepositoryState } from "./git.ts"
 import { hasChanges } from "./prompt.ts"
 import type { ShownThread } from "./t3.ts"
@@ -208,26 +207,4 @@ export const averageRatings = Effect.fn("reviews.averageRatings")(function* (
       SELECT * FROM (SELECT name, avg(stars), count(*) FROM ratings JOIN reviews ON reviews.id = review_id
         WHERE ${included} GROUP BY name ORDER BY name)`
   return yield* decodeRatingAverages(rows)
-})
-
-// No column holds a blob, so a query on them gives only these.
-const Cell = Schema.OptionFromNullOr(Schema.Union([Schema.String, Schema.Finite]))
-export type Cell = typeof Cell.Type
-export const QueryRows = Schema.Array(Schema.Record(Schema.String, Cell))
-export type QueryRows = typeof QueryRows.Type
-
-const sqliteMessage = ({ reason }: SqlError.SqlError) => {
-  if (reason.cause instanceof Error) return reason.cause.message
-  return reason._tag
-}
-
-/** Runs a query of the user's own. */
-export const queryReviews = Effect.fn("reviews.query")(function* (
-  query: string,
-): Effect.fn.Return<QueryRows, QueryError | Schema.SchemaError, SqlClient.SqlClient> {
-  const sql = yield* SqlClient.SqlClient
-  const rows = yield* sql
-    .unsafe(query)
-    .pipe(Effect.mapError((error) => new QueryError({ reason: sqliteMessage(error) })))
-  return yield* Schema.decodeUnknownEffect(QueryRows)(rows)
 })

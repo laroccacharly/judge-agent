@@ -378,8 +378,11 @@ test("the query commands list, filter and show what is saved", () =>
       expect(ofFirst).toBe("No issues.\n")
       const averages = yield* look("ratings")
       expect(averages).toMatch(/\noverall +3\.0 +2\ncorrectness +2\.0 +2\n/)
-      const table = yield* look("sql", "SELECT id, overall FROM reviews ORDER BY id")
-      expect(table).toBe("id  overall\n1   4\n2   2\n")
+      const csv = `${sandbox.dir}/out.csv`
+      const summary = yield* look("sql", "SELECT id, overall FROM reviews ORDER BY id", "--output", csv)
+      expect(summary).toBe(`2 rows written to ${csv}\n`)
+      const table = yield* sandbox.read(csv)
+      expect(table).toBe("id,overall\n1,4\n2,2\n")
     }),
   ))
 

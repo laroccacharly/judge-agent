@@ -1,5 +1,6 @@
+import { Database } from "bun:sqlite"
 import { BunServices } from "@effect/platform-bun"
-import { Effect, FileSystem, Layer, Path, type PlatformError, Schema, type Scope, String } from "effect"
+import { Effect, FileSystem, Layer, Path, type PlatformError, type Scope, String } from "effect"
 import type { ChildProcessSpawner } from "effect/process"
 import { GIT_TIMEOUT, T3_TIMEOUT } from "../src/constants.ts"
 import type { CommandError } from "../src/errors.ts"
@@ -33,10 +34,6 @@ export type T3Mode =
   | "six-stars"
   | "text-after-verdict"
   | "crlf"
-
-const Rows = Schema.Array(Schema.Record(Schema.String, Schema.Json))
-type Rows = typeof Rows.Type
-const decodeRows = Schema.decodeUnknownEffect(Schema.fromJsonString(Rows))
 
 const identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"]
 
@@ -78,14 +75,13 @@ export const makeSandbox = Effect.gen(function* () {
   const configure = (text: string) =>
     fs.makeDirectory(home).pipe(Effect.andThen(fs.writeFileString(path.join(home, "config.json"), text)))
   const sent = (file: "calls" | "prompt") => fs.readFileString(path.join(dir, file))
-  /** The rows a query gives through the command line; none before the first review. */
-  const query = Effect.fn("sandbox.query")(function* (
-    sql: string,
-  ): Effect.fn.Return<Rows, CommandError | Schema.SchemaError, ChildProcessSpawner.ChildProcessSpawner> {
-    const ran = yield* judge("offline", "sql", sql, "--json")
-    return yield* decodeRows(ran.stdout)
-  })
+  /** The rows of a query on the saved reviews. */
+  const query = (sql: string) =>
+    Effect.try(() => {
+      using database = new Database(path.join(home, "judge.db"), { readonly: true })
+      return database.query(sql).all()
+    })
 
   yield* git("init", "--quiet")
-  return { dir, repo, home, git, write, commit, judge, configure, sent, query }
+  return { dir, repo, home, git, write, commit, judge, configure, sent, query, read: fs.readFileString }
 })

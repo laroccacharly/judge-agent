@@ -1,6 +1,6 @@
-import { Array, Number, Option, Record, String } from "effect"
-import { MAX_CELL_WIDTH, MAX_STARS, SHORT_HASH_LENGTH } from "./constants.ts"
-import type { Cell, IssueRow, QueryRows, RatingAverage, ReviewSummary, SavedReview } from "./reviews.ts"
+import { Array, Number, Option, String } from "effect"
+import { MAX_STARS, SHORT_HASH_LENGTH } from "./constants.ts"
+import type { IssueRow, RatingAverage, ReviewSummary, SavedReview } from "./reviews.ts"
 
 const SEVERITY_NAMES = { 1: "low", 2: "medium", 3: "high" } as const
 
@@ -118,20 +118,4 @@ export const renderReview = (review: SavedReview) => {
     ],
   )
   return Array.join([about, ...issues, review.body], "\n\n")
-}
-
-const cellOf = (cell: Cell) => {
-  if (Option.isNone(cell)) return "-"
-  const text = String.replaceAll(/\s+/g, " ")(`${cell.value}`)
-  if (text.length <= MAX_CELL_WIDTH) return text
-  return `${String.slice(0, MAX_CELL_WIDTH - 1)(text)}…`
-}
-
-export const renderRows = (rows: QueryRows) => {
-  if (!Array.isReadonlyArrayNonEmpty(rows)) return "No rows."
-  const columns = Record.keys(rows[0])
-  return table(
-    columns,
-    Array.map(rows, (row) => Array.map(columns, (column) => cellOf(row[column] ?? Option.none()))),
-  )
 }
