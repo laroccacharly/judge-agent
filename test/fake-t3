@@ -1,0 +1,59 @@
+#!/bin/sh
+# Stands in for T3 Code's `t3`: records its arguments and prompt in $FAKE_T3_DIR and answers as the real one does.
+echo "$@" >> "$FAKE_T3_DIR/calls"
+case "$1 $2" in
+  "project add")
+    if [ "$FAKE_T3_MODE" = known-project ]; then
+      echo "ERROR (#1): ProjectAlreadyExistsError: An active project already exists for '$3'."
+      exit 1
+    fi
+    echo "Added project 1 (repo) at $3."
+    ;;
+  "thread start")
+    cat > "$FAKE_T3_DIR/prompt"
+    case "$FAKE_T3_MODE" in
+      failed)
+        echo '{"threadId":"thread-1","runId":"run-1","status":"failed","reply":null,"error":"out of credits"}'
+        exit 1
+        ;;
+      waiting)
+        echo '{"threadId":"thread-1","runId":"run-1","status":"waiting","reply":null,"error":null}'
+        exit 2
+        ;;
+      offline)
+        echo "No running T3 Code server uses /home/me/.t3. Start T3 Code, then retry." >&2
+        exit 1
+        ;;
+      partial)
+        echo '{"threadId":"thread-1","runId":"run-1","status":"interrupted","reply":"half a rev","error":null}'
+        exit 1
+        ;;
+      usage)
+        echo "USAGE: t3 thread start"
+        echo "--option 'x' is not id=value." >&2
+        exit 1
+        ;;
+      edits-and-fails)
+        echo "edited by the judge" >> "$3/file.txt"
+        echo '{"threadId":"thread-1","runId":"run-1","status":"failed","reply":null,"error":"out of credits"}'
+        exit 1
+        ;;
+      breaks-git) rm -rf "$3/.git" ;;
+      edits) echo "edited by the judge" >> "$3/file.txt" ;;
+      restages)
+        echo staged-by-the-judge > "$3/file.txt"
+        git -C "$3" add file.txt
+        echo three > "$3/file.txt"
+        ;;
+      stages) git -C "$3" add --all ;;
+    esac
+    echo '{"threadId":"thread-1","runId":"run-1","status":"completed","reply":"# Looks good","error":null}'
+    ;;
+  "thread show")
+    if [ "$FAKE_T3_MODE" = no-details ]; then
+      echo "Could not reach the T3 Code server." >&2
+      exit 1
+    fi
+    echo '{"thread":{"link":"https://t3.test/thread-1","providerInstanceId":"codex","model":"gpt"},"messages":[]}'
+    ;;
+esac

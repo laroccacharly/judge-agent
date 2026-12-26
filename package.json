@@ -1,0 +1,29 @@
+{
+  "name": "judge-agent",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Reviews a repository's current changes with an agent in a T3 Code thread",
+  "bin": {
+    "judge-agent": "./dist/judge-agent"
+  },
+  "scripts": {
+    "build": "bun compile --compile-in-place ./src/cli.ts --outfile ./dist/judge-agent",
+    "judge-agent": "bun ./src/cli.ts",
+    "test": "bun test",
+    "lint": "ts-lint",
+    "typecheck": "tsc --noEmit",
+    "format": "bun fmt",
+    "release": "git add -A && git commit -m v$npm_package_version && git tag v$npm_package_version && git push origin main v$npm_package_version"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "4.2.2",
+    "effect": "4.2.2"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "ts-lint": "github:laroccacharly/ts-lint#v0.17.0",
+    "typescript": "^7.1.2"
+  }
+}
