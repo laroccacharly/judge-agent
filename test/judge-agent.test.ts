@@ -15,13 +15,36 @@ test("reviews the last commit of a clean repository and saves the review", () =>
       const prompt = yield* sandbox.sent("prompt")
       expect(prompt).toContain(`only the last commit in this repository, ${hash}`)
 
-      const file = String.trim(ran.stdout)
-      expect(file).toStartWith(`${sandbox.home}/data/repo/`)
-      const report = yield* sandbox.read(file)
-      expect(report).toContain(`commit: "${hash} a commit"`)
-      expect(report).toContain("uncommittedChanges: false")
-      expect(report).toContain('thread: "https://t3.test/thread-1"')
-      expect(report).toEndWith("# Looks good\n")
+      expect(prompt).toContain("- simplicity: ")
+
+      expect(ran.stdout).toStartWith("Review 1")
+      expect(ran.stdout).toContain("★★★★☆")
+      // Only the verdict's own block leaves the text.
+      expect(ran.stdout).toEndWith('# Looks good\n\n```json\n{"an":"example"}\n```\n\nDone.\n')
+      const reviews = yield* sandbox.query("SELECT * FROM reviews")
+      expect(reviews).toEqual([
+        expect.objectContaining({
+          id: 1,
+          repository: sandbox.repo,
+          commit_hash: hash,
+          uncommitted: 0,
+          source_thread_id: null,
+          review_thread_id: "thread-1",
+          provider: "codex",
+          model: "gpt",
+          prompt: String.trimEnd(prompt),
+          overall: 4,
+          blocked: 0,
+        }),
+      ])
+      const ratings = yield* sandbox.query("SELECT name, stars FROM ratings WHERE review_id = 1 ORDER BY stars, name")
+      expect(ratings).toEqual([
+        { name: "correctness", stars: 2 },
+        { name: "reliability", stars: 3 },
+        { name: "design", stars: 4 },
+        { name: "simplicity", stars: 4 },
+        { name: "readability", stars: 5 },
+      ])
       const calls = yield* sandbox.sent("calls")
       expect(calls).toContain("thread settle thread-1")
     }),
@@ -41,6 +64,8 @@ test("reviews the uncommitted changes when there are any, from a folder inside t
       expect(prompt).toContain("current uncommitted changes")
       const calls = yield* sandbox.sent("calls")
       expect(calls).toContain(`thread start ${sandbox.repo} -`)
+      const reviews = yield* sandbox.query("SELECT uncommitted FROM reviews")
+      expect(reviews).toEqual([{ uncommitted: 1 }])
     }),
   ))
 
@@ -65,6 +90,7 @@ test("a custom prompt replaces the default one but keeps the rule not to edit", 
       expect(prompt).toStartWith("--only look at naming\n")
       expect(prompt).not.toContain("last commit")
       expect(prompt).toContain("do not edit")
+      expect(prompt).toContain("- simplicity: ")
       const calls = yield* sandbox.sent("calls")
       expect(calls).toContain("--provider codex --model gpt --option effort=high --wait --json")
     }),
@@ -82,7 +108,7 @@ test("warns when the judge edits a file that already had changes, and leaves the
       expect(ran.stderr).toContain("WARNING: the repository changed during the review:\n  M\tfile.txt")
       const staged = yield* sandbox.git("diff", "--cached", "--name-only")
       expect(staged).toBe("")
-      const saved = yield* sandbox.saved
+      const saved = yield* sandbox.query("SELECT id FROM reviews")
       expect(saved).toHaveLength(1)
     }),
   ))
@@ -157,8 +183,8 @@ test("saves a finished review even when settling the thread fails", () =>
 
       expect(ran.exitCode).toBe(0)
       expect(ran.stderr).toContain("could not settle the thread")
-      const report = yield* sandbox.read(String.trim(ran.stdout))
-      expect(report).toEndWith("# Looks good\n")
+      const reviews = yield* sandbox.query("SELECT id FROM reviews")
+      expect(reviews).toEqual([{ id: 1 }])
     }),
   ))
 
@@ -186,7 +212,7 @@ test("still prints the saved review when the repository cannot be checked afterw
 
       expect(ran.exitCode).toBe(0)
       expect(ran.stderr).toContain("could not check whether the repository changed")
-      expect(ran.stdout).toContain("/data/repo/")
+      expect(ran.stdout).toContain("# Looks good")
     }),
   ))
 
@@ -226,9 +252,8 @@ test("saves a finished review even when its thread cannot be looked up", () =>
 
       expect(ran.exitCode).toBe(0)
       expect(ran.stderr).toContain("could not look up the thread")
-      const report = yield* sandbox.read(String.trim(ran.stdout))
-      expect(report).toContain('thread: "thread-1"')
-      expect(report).toEndWith("# Looks good\n")
+      const reviews = yield* sandbox.query("SELECT review_thread_id, provider, model FROM reviews")
+      expect(reviews).toEqual([{ review_thread_id: "thread-1", provider: null, model: null }])
     }),
   ))
 
@@ -248,7 +273,7 @@ test.each([
       expect(ran.exitCode).toBe(1)
       expect(ran.stderr).toContain(message)
       expect(ran.stdout).toBe("")
-      const saved = yield* sandbox.saved
+      const saved = yield* sandbox.query("SELECT id FROM reviews")
       expect(saved).toEqual([])
       const calls = yield* sandbox.sent("calls")
       expect(calls).not.toContain("thread settle")
@@ -270,5 +295,115 @@ test("fails before starting a thread when there is nothing to review or the inpu
       expect([empty.exitCode, outside.exitCode, usage.exitCode]).toEqual([1, 1, 1])
       const calls = yield* sandbox.sent("calls").pipe(Effect.orElseSucceed(() => ""))
       expect(calls).toBe("")
+    }),
+  ))
+
+test("a blocking issue blocks the review and says what must change", () =>
+  runTest(
+    Effect.gen(function* () {
+      const sandbox = yield* makeSandbox
+      yield* sandbox.commit("one\n")
+      const ran = yield* sandbox.judge("blocks", "--source-thread", "author-1", sandbox.repo)
+
+      expect(ran.exitCode).toBe(0)
+      expect(ran.stdout).toContain("BLOCKED")
+      expect(ran.stdout).toContain("- [high, BLOCKING] Loses data\n  Required change: Write before deleting")
+      const reviews = yield* sandbox.query("SELECT source_thread_id, blocked FROM reviews")
+      expect(reviews).toEqual([{ source_thread_id: "author-1", blocked: 1 }])
+      const issues = yield* sandbox.query("SELECT severity, blocking, required_change FROM issues ORDER BY id")
+      expect(issues).toEqual([
+        { severity: 1, blocking: 0, required_change: null },
+        { severity: 3, blocking: 1, required_change: "Write before deleting" },
+      ])
+    }),
+  ))
+
+test.each(["no-verdict", "no-change-named", "six-stars", "text-after-verdict"] as const)(
+  "a review with a missing or invalid verdict (%s) is saved without one",
+  (mode) =>
+    runTest(
+      Effect.gen(function* () {
+        const sandbox = yield* makeSandbox
+        yield* sandbox.commit("one\n")
+        const ran = yield* sandbox.judge(mode, sandbox.repo)
+
+        expect(ran.exitCode).toBe(0)
+        expect(ran.stderr).toContain("no valid ratings and issues")
+        expect(ran.stdout).toContain("unknown")
+        expect(ran.stdout).toContain("# Looks good")
+        const reviews = yield* sandbox.query("SELECT overall, blocked FROM reviews")
+        expect(reviews).toEqual([{ overall: null, blocked: null }])
+        const issues = yield* sandbox.query("SELECT id FROM issues")
+        expect(issues).toEqual([])
+      }),
+    ),
+)
+
+test("a verdict with Windows line endings is read too", () =>
+  runTest(
+    Effect.gen(function* () {
+      const sandbox = yield* makeSandbox
+      yield* sandbox.commit("one\n")
+      const ran = yield* sandbox.judge("crlf", sandbox.repo)
+
+      expect(ran.stderr).not.toContain("no valid ratings and issues")
+      const reviews = yield* sandbox.query("SELECT overall, blocked FROM reviews")
+      expect(reviews).toEqual([{ overall: 4, blocked: 0 }])
+    }),
+  ))
+
+test("the query commands list, filter and show what is saved", () =>
+  runTest(
+    Effect.gen(function* () {
+      const sandbox = yield* makeSandbox
+      yield* sandbox.commit("one\n")
+      yield* sandbox.judge("known-project", sandbox.repo)
+      yield* sandbox.judge("blocks", sandbox.repo)
+      const look = (...args: ReadonlyArray<string>) =>
+        sandbox.judge("offline", ...args).pipe(Effect.map(({ stdout }) => stdout))
+
+      const all = yield* look("reviews", "--repo", sandbox.repo)
+      expect(all).toMatch(/\n2 .*★★☆☆☆ +BLOCKED +codex\/gpt\n1 .*★★★★☆ +ok/)
+      const blocked = yield* look("reviews", "--blocked", "--json")
+      expect(JSON.parse(blocked)).toEqual([expect.objectContaining({ id: 2, blocked: 1 })])
+      const newest = yield* look("show")
+      expect(newest).toStartWith("Review 2")
+      const first = yield* look("show", "1")
+      expect(first).toStartWith("Review 1")
+      const issues = yield* look("issues")
+      expect(issues).toMatch(/^Review 2\n- \[high, BLOCKING\] Loses data\n.*\n- \[low\] Vague name\n$/)
+      const severe = yield* look("issues", "--min-severity", "medium")
+      expect(severe).not.toContain("Vague name")
+      const ofFirst = yield* look("issues", "--review", "1")
+      expect(ofFirst).toBe("No issues.\n")
+      const averages = yield* look("ratings")
+      expect(averages).toMatch(/\noverall +3\.0 +2\ncorrectness +2\.0 +2\n/)
+      const table = yield* look("sql", "SELECT id, overall FROM reviews ORDER BY id")
+      expect(table).toBe("id  overall\n1   4\n2   2\n")
+    }),
+  ))
+
+test("the query commands never write, and say what is wrong", () =>
+  runTest(
+    Effect.gen(function* () {
+      const sandbox = yield* makeSandbox
+      const early = yield* sandbox.judge("offline", "reviews")
+      expect(early.stderr).toContain("No review is saved yet")
+
+      yield* sandbox.commit("one\n")
+      yield* sandbox.judge("known-project", sandbox.repo)
+      const vacuum = yield* sandbox.judge("offline", "sql", `VACUUM INTO '${sandbox.dir}/copy.db'`)
+      const remove = yield* sandbox.judge("offline", "sql", "WITH one AS (SELECT 1) DELETE FROM reviews")
+      const typo = yield* sandbox.judge("offline", "sql", "SELECT nope FROM reviews")
+      const missing = yield* sandbox.judge("offline", "show", "9")
+
+      expect(vacuum.stderr).toContain("must start with SELECT or WITH")
+      expect(remove.stderr).toContain("readonly database")
+      expect(typo.stderr).toContain("no such column: nope")
+      expect(missing.stderr).toContain("There is no review 9")
+      const exitCodes = [early, vacuum, remove, typo, missing].map(({ exitCode }) => exitCode)
+      expect(exitCodes).toEqual([1, 1, 1, 1, 1])
+      const reviews = yield* sandbox.query("SELECT id FROM reviews")
+      expect(reviews).toEqual([{ id: 1 }])
     }),
   ))

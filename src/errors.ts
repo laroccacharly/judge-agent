@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import { CliError } from "effect/cli"
 
 export class CommandTimeoutError extends Schema.TaggedError<CommandTimeoutError, { readonly brand: unique symbol }>()(
@@ -97,6 +97,35 @@ export class ReviewFailedError extends Schema.TaggedError<ReviewFailedError, { r
 ) {
   override get [CliError.userMessage]() {
     return `The review in thread ${this.threadId} ended as ${this.status}: ${this.reason}`
+  }
+}
+
+export class NoReviewsYetError extends Schema.TaggedError<NoReviewsYetError, { readonly brand: unique symbol }>()(
+  "NoReviewsYetError",
+  { path: Schema.String },
+) {
+  override get [CliError.userMessage]() {
+    return `No review is saved yet: ${this.path} does not exist.`
+  }
+}
+
+export class ReviewNotFoundError extends Schema.TaggedError<ReviewNotFoundError, { readonly brand: unique symbol }>()(
+  "ReviewNotFoundError",
+  { id: Schema.Option(Schema.Int) },
+) {
+  override get [CliError.userMessage]() {
+    return Option.match(this.id, {
+      onNone: () => "No review is saved yet.",
+      onSome: (id) => `There is no review ${id}.`,
+    })
+  }
+}
+
+export class QueryError extends Schema.TaggedError<QueryError, { readonly brand: unique symbol }>()("QueryError", {
+  reason: Schema.String,
+}) {
+  override get [CliError.userMessage]() {
+    return `The query failed: ${this.reason}`
   }
 }
 

@@ -8,11 +8,17 @@ const config = {
     Argument.withDefault("."),
   ),
   prompt: Flag.String("prompt").pipe(
-    Flag.withDescription("Replace the default review prompt. The rule not to edit files is always added"),
+    Flag.withDescription(
+      "Replace the default review prompt. The rule not to edit files and the ratings are always added",
+    ),
     Flag.optional,
   ),
   promptFile: Flag.FileText("prompt-file").pipe(
     Flag.withDescription("Replace the default review prompt with this file's text"),
+    Flag.optional,
+  ),
+  sourceThread: Flag.String("source-thread").pipe(
+    Flag.withDescription("Id of the T3 Code thread that wrote the code, saved with the review"),
     Flag.optional,
   ),
   provider: Flag.String("provider").pipe(
@@ -46,6 +52,7 @@ export const judgeCommand = Command.make("judge-agent", config, (input) =>
   judge({
     path: input.path,
     prompt: Option.orElse(input.prompt, () => input.promptFile),
+    sourceThreadId: input.sourceThread,
     model: Option.all({ provider: input.provider, model: input.model }),
     options: input.options,
   }),
@@ -57,6 +64,6 @@ export const judgeCommand = Command.make("judge-agent", config, (input) =>
     }),
   ),
   Command.withDescription(
-    "Have an agent review a repository in a T3 Code thread: its uncommitted changes, or its last commit when there are none. The review is saved in ~/.judge-agent/data and its path is printed.",
+    "Have an agent review a repository in a T3 Code thread: its uncommitted changes, or its last commit when there are none. The review is printed, and saved with its ratings and issues in ~/.judge-agent/judge.db, which the subcommands read.",
   ),
 )

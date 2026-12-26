@@ -6,7 +6,8 @@ export interface PathsShape {
   readonly resolve: Path.Path["resolve"]
   readonly basename: Path.Path["basename"]
   readonly configPath: string
-  readonly dataDir: string
+  readonly home: string
+  readonly databasePath: string
 }
 
 export class Paths extends Context.Service<Paths, PathsShape>()("judge-agent/paths") {
@@ -23,7 +24,8 @@ export class Paths extends Context.Service<Paths, PathsShape>()("judge-agent/pat
         resolve: path.resolve,
         basename: path.basename,
         configPath: path.join(home, "config.json"),
-        dataDir: path.join(home, "data"),
+        home,
+        databasePath: path.join(home, "judge.db"),
       })
     }),
   )

@@ -1,6 +1,6 @@
 # judge-agent
 
-Has an agent review a git repository in a [T3 Code](https://github.com/pingdotgg/t3code) thread: the uncommitted changes, or the last commit when there are none. Reviews are saved in `~/.judge-agent/data/`.
+Has an agent review a git repository in a [T3 Code](https://github.com/pingdotgg/t3code) thread: the uncommitted changes, or the last commit when there are none. Each review rates the change from 1 to 5 stars, lists its issues and says whether any should block it. Reviews are saved in `~/.judge-agent/judge.db`; `judge-agent --help` lists the commands that read it.
 
 ## Requirements
 

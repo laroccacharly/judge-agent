@@ -47,7 +47,24 @@ case "$1 $2" in
         ;;
       stages) git -C "$3" add --all ;;
     esac
-    echo '{"threadId":"thread-1","runId":"run-1","status":"completed","reply":"# Looks good","error":null}'
+    # Each review gets a thread of its own, as in T3 Code.
+    thread="thread-$(grep -c '^thread start' "$FAKE_T3_DIR/calls")"
+    ratings='\"ratings\":{\"simplicity\":4,\"correctness\":2,\"reliability\":3,\"readability\":5,\"design\":4,\"tests\":null}'
+    minor='{\"severity\":1,\"description\":\"Vague name\",\"blocking\":false}'
+    blocker='{\"severity\":3,\"description\":\"Loses data\",\"blocking\":true,\"requiredChange\":\"Write before deleting\"}'
+    case "$FAKE_T3_MODE" in
+      blocks) verdict="{\\\"overall\\\":2,$ratings,\\\"issues\\\":[$minor,$blocker]}" ;;
+      no-change-named) verdict="{\\\"overall\\\":2,$ratings,\\\"issues\\\":[{\\\"severity\\\":3,\\\"description\\\":\\\"Bad\\\",\\\"blocking\\\":true}]}" ;;
+      six-stars) verdict="{\\\"overall\\\":6,$ratings,\\\"issues\\\":[]}" ;;
+      *) verdict="{\\\"overall\\\":4,$ratings,\\\"issues\\\":[]}" ;;
+    esac
+    reply="# Looks good\\n\\n\`\`\`json\\n{\\\"an\\\":\\\"example\\\"}\\n\`\`\`\\n\\nDone.\\n\\n\`\`\`json\\n$verdict\\n\`\`\`"
+    case "$FAKE_T3_MODE" in
+      no-verdict) reply="# Looks good" ;;
+      text-after-verdict) reply="$reply\\n\\nThat was only an example." ;;
+      crlf) reply=$(printf '%s' "$reply" | sed 's/\\n/\\r\\n/g') ;;
+    esac
+    printf '%s\n' "{\"threadId\":\"$thread\",\"runId\":\"run-1\",\"status\":\"completed\",\"reply\":\"$reply\",\"error\":null}"
     ;;
   "thread show")
     if [ "$FAKE_T3_MODE" = no-details ]; then
