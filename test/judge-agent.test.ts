@@ -22,6 +22,8 @@ test("reviews the last commit of a clean repository and saves the review", () =>
       expect(report).toContain("uncommittedChanges: false")
       expect(report).toContain('thread: "https://t3.test/thread-1"')
       expect(report).toEndWith("# Looks good\n")
+      const calls = yield* sandbox.sent("calls")
+      expect(calls).toContain("thread settle thread-1")
     }),
   ))
 
@@ -115,6 +117,51 @@ test("a config with a mistake is an error that names the file", () =>
     }),
   ))
 
+test("autoSettle: false leaves the thread unsettled, even without a configured model", () =>
+  runTest(
+    Effect.gen(function* () {
+      const sandbox = yield* makeSandbox
+      yield* sandbox.commit("one\n")
+      yield* sandbox.configure('{"autoSettle":false}')
+      const ran = yield* sandbox.judge("known-project", sandbox.repo)
+
+      expect(ran.exitCode).toBe(0)
+      const calls = yield* sandbox.sent("calls")
+      expect(calls).not.toContain("thread settle")
+    }),
+  ))
+
+test("autoSettle: false is respected alongside a configured model or CLI override", () =>
+  runTest(
+    Effect.gen(function* () {
+      const sandbox = yield* makeSandbox
+      yield* sandbox.commit("one\n")
+      yield* sandbox.configure('{"provider":"pi","model":"astra","autoSettle":false}')
+      const fromConfig = yield* sandbox.judge("known-project", sandbox.repo)
+      const fromFlags = yield* sandbox.judge("known-project", "--provider", "codex", "--model", "gpt", sandbox.repo)
+
+      expect([fromConfig.exitCode, fromFlags.exitCode]).toEqual([0, 0])
+      const calls = yield* sandbox.sent("calls")
+      expect(calls).toContain("--provider pi --model astra --wait")
+      expect(calls).toContain("--provider codex --model gpt --wait")
+      expect(calls).not.toContain("thread settle")
+    }),
+  ))
+
+test("saves a finished review even when settling the thread fails", () =>
+  runTest(
+    Effect.gen(function* () {
+      const sandbox = yield* makeSandbox
+      yield* sandbox.commit("one\n")
+      const ran = yield* sandbox.judge("no-settle", sandbox.repo)
+
+      expect(ran.exitCode).toBe(0)
+      expect(ran.stderr).toContain("could not settle the thread")
+      const report = yield* sandbox.read(String.trim(ran.stdout))
+      expect(report).toEndWith("# Looks good\n")
+    }),
+  ))
+
 test("warns about edits even when the review fails, including to tracked files that are ignored", () =>
   runTest(
     Effect.gen(function* () {
@@ -203,6 +250,8 @@ test.each([
       expect(ran.stdout).toBe("")
       const saved = yield* sandbox.saved
       expect(saved).toEqual([])
+      const calls = yield* sandbox.sent("calls")
+      expect(calls).not.toContain("thread settle")
     }),
   ),
 )

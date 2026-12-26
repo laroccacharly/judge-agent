@@ -15,8 +15,8 @@ bun install && bun run build && bun link
 judge-agent --help
 ```
 
-The judge is set in `~/.judge-agent/config.json`; without that file, T3 Code's default model is used:
+Settings live in `~/.judge-agent/config.json`; without that file, T3 Code's default model is used and finished threads are settled automatically (`"autoSettle": false` keeps them open):
 
 ```json
-{ "provider": "pi", "model": "openai/gpt-6.3-astra", "options": { "thinking": "low" } }
+{ "provider": "pi", "model": "openai/gpt-6.3-astra", "options": { "thinking": "low" }, "autoSettle": true }
 ```

@@ -1,7 +1,7 @@
 import { Array, Console, Effect, type FileSystem, Option, type PlatformError, Record, type Scope, String } from "effect"
 import { CliError } from "effect/cli"
 import type { ChildProcessSpawner } from "effect/process"
-import { configuredModel, type ModelChoice } from "./config.ts"
+import { loadConfig, type ModelChoice } from "./config.ts"
 import {
   type CommandError,
   type ConfigFileError,
@@ -16,7 +16,7 @@ import { makeSnapshots, type RepositoryState, repositoryRoot, type Snapshot, typ
 import { Paths } from "./paths.ts"
 import { defaultPrompt, hasChanges, withReadOnlyRule } from "./prompt.ts"
 import { saveReport } from "./report.ts"
-import { ensureProject, review, showThread, type T3Error } from "./t3.ts"
+import { ensureProject, review, settleThread, showThread, type T3Error } from "./t3.ts"
 
 export interface JudgeRequest {
   readonly path: string
@@ -52,21 +52,20 @@ const warnAboutChanges = (warnings: ReadonlyArray<string>) => {
   return Console.error(Array.join(["WARNING: the repository changed during the review:", ...lines], "\n"))
 }
 
-const chooseModel = Effect.fn("judge.chooseModel")(function* (
+const chooseModel = (
   request: JudgeRequest,
-): Effect.fn.Return<
-  Option.Option<ModelChoice>,
-  ConfigFileError | NoModelForOptionsError | PlatformError.PlatformError,
-  FileSystem.FileSystem | Paths
-> {
-  if (Option.isSome(request.model)) return Option.some({ ...request.model.value, options: request.options })
-  const configured = yield* configuredModel()
+  configured: Option.Option<ModelChoice>,
+  configPath: string,
+): Effect.Effect<Option.Option<ModelChoice>, NoModelForOptionsError> => {
+  if (Option.isSome(request.model)) return Effect.succeedSome({ ...request.model.value, options: request.options })
   if (Option.isNone(configured) && !Record.isEmptyReadonlyRecord(request.options)) {
-    const { configPath } = yield* Paths
-    return yield* new NoModelForOptionsError({ path: configPath })
+    return Effect.fail(new NoModelForOptionsError({ path: configPath }))
   }
-  return Option.map(configured, (choice) => ({ ...choice, options: { ...choice.options, ...request.options } }))
-})
+  return configured.pipe(
+    Option.map((choice) => ({ ...choice, options: { ...choice.options, ...request.options } })),
+    Effect.succeed,
+  )
+}
 
 const checkForChanges = Effect.fn("judge.checkForChanges")(function* (
   snapshots: Snapshots,
@@ -77,11 +76,22 @@ const checkForChanges = Effect.fn("judge.checkForChanges")(function* (
   yield* warnAboutChanges(changeWarnings(before, after, files))
 })
 
+const settleIfConfigured = Effect.fn("judge.settleIfConfigured")(function* (
+  threadId: string,
+  autoSettle: boolean,
+): Effect.fn.Return<void, never, ChildProcessSpawner.ChildProcessSpawner> {
+  if (!autoSettle) return
+  yield* settleThread(threadId).pipe(
+    Effect.catch((error) => Console.error(`WARNING: could not settle the thread: ${error[CliError.userMessage]}`)),
+  )
+})
+
 const reviewAndSave = Effect.fn("judge.reviewAndSave")(function* (
   root: string,
   state: RepositoryState,
   prompt: string,
   choice: Option.Option<ModelChoice>,
+  autoSettle: boolean,
 ): Effect.fn.Return<string, ReviewError, JudgeServices> {
   const paths = yield* Paths
   const title = `Judge ${paths.basename(root)}: ${subjectOf(state)}`
@@ -94,7 +104,9 @@ const reviewAndSave = Effect.fn("judge.reviewAndSave")(function* (
       ),
     ),
   )
-  return yield* saveReport({ root, state, thread, prompt, review: text })
+  const file = yield* saveReport({ root, state, thread, prompt, review: text })
+  yield* settleIfConfigured(threadId, autoSettle)
+  return file
 })
 
 /** Has an agent review the repository, warns if its files changed meanwhile, and prints the saved review's path. */
@@ -107,7 +119,8 @@ export const judge = Effect.fn("judge")(function* (
 > {
   const paths = yield* Paths
   const root = yield* repositoryRoot(paths.resolve(request.path))
-  const choice = yield* chooseModel(request)
+  const config = yield* loadConfig()
+  const choice = yield* chooseModel(request, config.model, paths.configPath)
   const snapshots = yield* makeSnapshots(root)
   const before = yield* snapshots.take
   const prompt = Option.orElse(request.prompt, () => defaultPrompt(before))
@@ -117,7 +130,9 @@ export const judge = Effect.fn("judge")(function* (
   yield* Console.error(`Reviewing ${root} (${subjectOf(before)}) in T3 Code...`)
 
   // The agent may have edited files even when its review failed, so the check runs either way.
-  const saved = yield* reviewAndSave(root, before, withReadOnlyRule(prompt.value), choice).pipe(Effect.exit)
+  const saved = yield* reviewAndSave(root, before, withReadOnlyRule(prompt.value), choice, config.autoSettle).pipe(
+    Effect.exit,
+  )
   yield* checkForChanges(snapshots, before).pipe(
     Effect.catch((error) =>
       Console.error(`WARNING: could not check whether the repository changed: ${error[CliError.userMessage]}`),

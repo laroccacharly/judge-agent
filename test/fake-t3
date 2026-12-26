@@ -56,4 +56,11 @@ case "$1 $2" in
     fi
     echo '{"thread":{"link":"https://t3.test/thread-1","providerInstanceId":"codex","model":"gpt"},"messages":[]}'
     ;;
+  "thread settle")
+    if [ "$FAKE_T3_MODE" = no-settle ]; then
+      echo "Could not settle thread." >&2
+      exit 1
+    fi
+    echo "Settled."
+    ;;
 esac

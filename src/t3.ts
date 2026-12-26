@@ -115,3 +115,11 @@ export const showThread = Effect.fn("t3.showThread")(function* (
   const { thread } = yield* decodeShownThread(ran.stdout).pipe(Effect.mapError(unexpectedOutput(command)))
   return thread
 })
+
+export const settleThread = Effect.fn("t3.settleThread")(function* (
+  threadId: string,
+): Effect.fn.Return<void, T3CommandError | CommandError, ChildProcessSpawner.ChildProcessSpawner> {
+  const command = "t3 thread settle"
+  const ran = yield* run("t3", ["thread", "settle", threadId], { timeout: T3_TIMEOUT })
+  if (ran.exitCode !== 0) return yield* commandFailed(command, ran)
+})

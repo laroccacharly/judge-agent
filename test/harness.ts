@@ -26,6 +26,7 @@ export type T3Mode =
   | "stages"
   | "restages"
   | "no-details"
+  | "no-settle"
 
 const identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"]
 
