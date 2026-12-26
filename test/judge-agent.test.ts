@@ -310,10 +310,10 @@ test("a blocking issue blocks the review and says what must change", () =>
       expect(ran.stdout).toContain("- [high, BLOCKING] Loses data\n  Required change: Write before deleting")
       const reviews = yield* sandbox.query("SELECT source_thread_id, blocked FROM reviews")
       expect(reviews).toEqual([{ source_thread_id: "author-1", blocked: 1 }])
-      const issues = yield* sandbox.query("SELECT severity, blocking, required_change FROM issues ORDER BY id")
+      const issues = yield* sandbox.query("SELECT severity, edge_case, blocking, required_change FROM issues ORDER BY id")
       expect(issues).toEqual([
-        { severity: 1, blocking: 0, required_change: null },
-        { severity: 3, blocking: 1, required_change: "Write before deleting" },
+        { severity: 1, edge_case: 1, blocking: 0, required_change: null },
+        { severity: 3, edge_case: 0, blocking: 1, required_change: "Write before deleting" },
       ])
     }),
   ))
@@ -371,7 +371,7 @@ test("the query commands list, filter and show what is saved", () =>
       const first = yield* look("show", "1")
       expect(first).toStartWith("Review 1")
       const issues = yield* look("issues")
-      expect(issues).toMatch(/^Review 2\n- \[high, BLOCKING\] Loses data\n.*\n- \[low\] Vague name\n$/)
+      expect(issues).toMatch(/^Review 2\n- \[high, BLOCKING\] Loses data\n.*\n- \[low, edge case\] Vague name\n$/)
       const severe = yield* look("issues", "--min-severity", "medium")
       expect(severe).not.toContain("Vague name")
       const ofFirst = yield* look("issues", "--review", "1")

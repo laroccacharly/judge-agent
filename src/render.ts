@@ -59,9 +59,11 @@ export const renderReviews = (reviews: ReadonlyArray<ReviewSummary>) => {
   )
 }
 
-const severityOf = ({ severity, blocking }: IssueRow) => {
-  if (blocking) return `${SEVERITY_NAMES[severity]}, BLOCKING`
-  return SEVERITY_NAMES[severity]
+const labelsOf = ({ severity, edge_case, blocking }: IssueRow) => {
+  const labels: Array<string> = [SEVERITY_NAMES[severity]]
+  if (edge_case) labels.push("edge case")
+  if (blocking) labels.push("BLOCKING")
+  return Array.join(labels, ", ")
 }
 
 const renderIssue = (issue: IssueRow) => {
@@ -69,7 +71,7 @@ const renderIssue = (issue: IssueRow) => {
     Option.map((text) => `  Required change: ${text}`),
     Option.toArray,
   )
-  return lines([`- [${severityOf(issue)}] ${issue.description}`, ...change])
+  return lines([`- [${labelsOf(issue)}] ${issue.description}`, ...change])
 }
 
 const issuesSection = (issues: ReadonlyArray<IssueRow>) => {

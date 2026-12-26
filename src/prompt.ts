@@ -32,6 +32,8 @@ ${ratingLines}
 
 Decide whether anything should block the change. Mark an issue as blocking only when the change should not go in before it is fixed, and say exactly what must change. Severity is 1 (low), 2 (medium) or 3 (high).
 
+Keeping the code simple matters more than handling every case: edge cases get fixed once they actually occur. Mark an issue as an edge case when it needs unusual conditions or timing and nothing shows it has happened. An edge case does not block, whatever its severity, unless it would permanently lose data or open a security hole. Do not lower a rating because an edge case is unhandled, and lower simplicity when the change adds code for cases that are unlikely to occur. When you ask for a change, ask for the simplest one that works.
+
 End the message with one JSON block in this form. Use null for a rating that does not apply, and an empty list when there are no issues:
 
 \`\`\`json
@@ -39,8 +41,8 @@ End the message with one JSON block in this form. Use null for a rating that doe
   "overall": 4,
   "ratings": { ${ratingsExample} },
   "issues": [
-    { "severity": 3, "description": "What is wrong, and where", "blocking": true, "requiredChange": "What must change" },
-    { "severity": 1, "description": "What is wrong, and where", "blocking": false, "requiredChange": null }
+    { "severity": 3, "description": "What is wrong, and where", "edgeCase": false, "blocking": true, "requiredChange": "What must change" },
+    { "severity": 1, "description": "What is wrong, and where", "edgeCase": true, "blocking": false, "requiredChange": null }
   ]
 }
 \`\`\``

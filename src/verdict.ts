@@ -7,6 +7,7 @@ export const Severity = Schema.Literals([1, 2, 3])
 const Issue = Schema.Struct({
   severity: Severity,
   description: Schema.NonEmptyString,
+  edgeCase: Schema.Boolean,
   blocking: Schema.Boolean,
   requiredChange: Schema.OptionFromOptionalNullOr(Schema.NonEmptyString),
 }).check(

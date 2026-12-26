@@ -50,11 +50,11 @@ case "$1 $2" in
     # Each review gets a thread of its own, as in T3 Code.
     thread="thread-$(grep -c '^thread start' "$FAKE_T3_DIR/calls")"
     ratings='\"ratings\":{\"simplicity\":4,\"correctness\":2,\"reliability\":3,\"readability\":5,\"design\":4,\"tests\":null}'
-    minor='{\"severity\":1,\"description\":\"Vague name\",\"blocking\":false}'
-    blocker='{\"severity\":3,\"description\":\"Loses data\",\"blocking\":true,\"requiredChange\":\"Write before deleting\"}'
+    minor='{\"severity\":1,\"description\":\"Vague name\",\"edgeCase\":true,\"blocking\":false}'
+    blocker='{\"severity\":3,\"description\":\"Loses data\",\"edgeCase\":false,\"blocking\":true,\"requiredChange\":\"Write before deleting\"}'
     case "$FAKE_T3_MODE" in
       blocks) verdict="{\\\"overall\\\":2,$ratings,\\\"issues\\\":[$minor,$blocker]}" ;;
-      no-change-named) verdict="{\\\"overall\\\":2,$ratings,\\\"issues\\\":[{\\\"severity\\\":3,\\\"description\\\":\\\"Bad\\\",\\\"blocking\\\":true}]}" ;;
+      no-change-named) verdict="{\\\"overall\\\":2,$ratings,\\\"issues\\\":[{\\\"severity\\\":3,\\\"description\\\":\\\"Bad\\\",\\\"edgeCase\\\":false,\\\"blocking\\\":true}]}" ;;
       six-stars) verdict="{\\\"overall\\\":6,$ratings,\\\"issues\\\":[]}" ;;
       *) verdict="{\\\"overall\\\":4,$ratings,\\\"issues\\\":[]}" ;;
     esac

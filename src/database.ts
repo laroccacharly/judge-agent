@@ -4,9 +4,12 @@ import { Reactivity } from "effect/reactivity"
 import { SqlClient } from "effect/sql"
 import { NoReviewsYetError } from "./errors.ts"
 import init from "./migrations/0001_init.ts"
+import edgeCase from "./migrations/0002_edge_case.ts"
 import { Paths } from "./paths.ts"
 
-const migrations = SqliteMigrator.layer({ loader: SqliteMigrator.fromRecord({ "0001_init": init }) })
+const migrations = SqliteMigrator.layer({
+  loader: SqliteMigrator.fromRecord({ "0001_init": init, "0002_edge_case": edgeCase }),
+})
 
 const writableClient = Layer.effect(
   SqlClient.SqlClient,

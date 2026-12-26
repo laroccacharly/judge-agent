@@ -40,6 +40,7 @@ export const IssueRow = Schema.Struct({
   severity: Severity,
   description: Schema.String,
   blocking: Schema.BooleanFromBit,
+  edge_case: Schema.BooleanFromBit,
   required_change: Schema.OptionFromNullOr(Schema.String),
 })
 export type IssueRow = typeof IssueRow.Type
@@ -105,6 +106,7 @@ const issueValues = (reviewId: number, verdict: Verdict) =>
     severity: issue.severity,
     description: issue.description,
     blocking: Number(issue.blocking),
+    edge_case: Number(issue.edgeCase),
     required_change: Option.getOrNull(issue.requiredChange),
   }))
 
