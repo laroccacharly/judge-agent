@@ -13,10 +13,7 @@ export class CommandTimeoutError extends Schema.TaggedError<CommandTimeoutError,
 export class CommandNotStartedError extends Schema.TaggedError<
   CommandNotStartedError,
   { readonly brand: unique symbol }
->()(
-  "CommandNotStartedError",
-  { command: Schema.String, reason: Schema.String },
-) {
+>()("CommandNotStartedError", { command: Schema.String, reason: Schema.String }) {
   override get [CliError.userMessage]() {
     return `Could not run ${this.command}: ${this.reason}`
   }
@@ -40,10 +37,10 @@ export class NotARepositoryError extends Schema.TaggedError<NotARepositoryError,
   }
 }
 
-export class GitError extends Schema.TaggedError<GitError, { readonly brand: unique symbol }>()(
-  "GitError",
-  { command: Schema.String, detail: Schema.String },
-) {
+export class GitError extends Schema.TaggedError<GitError, { readonly brand: unique symbol }>()("GitError", {
+  command: Schema.String,
+  detail: Schema.String,
+}) {
   override get [CliError.userMessage]() {
     return `${this.command} failed: ${this.detail}`
   }
@@ -88,10 +85,7 @@ export class T3OutputError extends Schema.TaggedError<T3OutputError, { readonly 
 export class ReviewNeedsInputError extends Schema.TaggedError<
   ReviewNeedsInputError,
   { readonly brand: unique symbol }
->()(
-  "ReviewNeedsInputError",
-  { threadId: Schema.String },
-) {
+>()("ReviewNeedsInputError", { threadId: Schema.String }) {
   override get [CliError.userMessage]() {
     return `The judge is waiting for an answer in thread ${this.threadId}. Open it in T3 Code; its review is not saved.`
   }

@@ -35,7 +35,7 @@ const ShownThread = Schema.Struct({
   }),
 })
 
-export type ShownThread = typeof ShownThread.Type["thread"]
+export type ShownThread = (typeof ShownThread.Type)["thread"]
 
 const decodeFinishedRun = Schema.decodeUnknownEffect(Schema.fromJsonString(FinishedRun))
 const decodeShownThread = Schema.decodeUnknownEffect(Schema.fromJsonString(ShownThread))

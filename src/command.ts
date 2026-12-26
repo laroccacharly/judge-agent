@@ -16,7 +16,9 @@ const config = {
     Flag.optional,
   ),
   provider: Flag.String("provider").pipe(
-    Flag.withDescription("T3 Code provider instance, with --model (default: the one in ~/.judge-agent/config.json, else T3 Code's)"),
+    Flag.withDescription(
+      "T3 Code provider instance, with --model (default: the one in ~/.judge-agent/config.json, else T3 Code's)",
+    ),
     Flag.optional,
   ),
   model: Flag.String("model").pipe(Flag.withDescription("Model slug, with --provider"), Flag.optional),

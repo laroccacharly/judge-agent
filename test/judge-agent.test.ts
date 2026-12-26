@@ -47,7 +47,15 @@ test("a custom prompt replaces the default one but keeps the rule not to edit", 
     Effect.gen(function* () {
       const sandbox = yield* makeSandbox
       yield* sandbox.commit("one\n")
-      const args = ["--prompt=--only look at naming", "--provider", "codex", "--model", "gpt", "--option", "effort=high"]
+      const args = [
+        "--prompt=--only look at naming",
+        "--provider",
+        "codex",
+        "--model",
+        "gpt",
+        "--option",
+        "effort=high",
+      ]
       const ran = yield* sandbox.judge("known-project", ...args, sandbox.repo)
 
       expect(ran.exitCode).toBe(0)
@@ -196,7 +204,8 @@ test.each([
       const saved = yield* sandbox.saved
       expect(saved).toEqual([])
     }),
-  ))
+  ),
+)
 
 test("fails before starting a thread when there is nothing to review or the input is wrong", () =>
   runTest(

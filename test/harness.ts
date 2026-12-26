@@ -67,7 +67,9 @@ export const makeSandbox = Effect.gen(function* () {
   const configure = (text: string) =>
     fs.makeDirectory(home).pipe(Effect.andThen(fs.writeFileString(path.join(home, "config.json"), text)))
   const sent = (file: "calls" | "prompt") => fs.readFileString(path.join(dir, file))
-  const saved = fs.readDirectory(path.join(home, "data", "repo")).pipe(Effect.orElseSucceed(() => Array.empty<string>()))
+  const saved = fs
+    .readDirectory(path.join(home, "data", "repo"))
+    .pipe(Effect.orElseSucceed(() => Array.empty<string>()))
 
   yield* git("init", "--quiet")
   return { dir, repo, home, git, write, commit, judge, configure, sent, saved, read: fs.readFileString }
