@@ -4,7 +4,7 @@ Spawns a judge agent in a [T3 Code](https://github.com/pingdotgg/t3code) thread 
 
 ## Demo
 
-[![judge-agent demo](https://img.youtube.com/vi/WBUgkG-pKvw/maxresdefault.jpg)](https://youtu.be/WBUgkG-pKvw)
+[![judge-agent demo](https://img.youtube.com/vi/w8vzpEYUyvA/maxresdefault.jpg)](https://youtu.be/w8vzpEYUyvA)
 
 ## Requirements
 
